@@ -4,13 +4,56 @@
 
 *When Does a Model-Mined Stress Set Transfer? A Utility- and Reference-Aware Audit in 3D Detection*
 
-[**Try the interactive study →**](https://jasongao1010.github.io/transfer/) · [Scene examples](assets/qualitative.pdf) · [Results](#what-transfers) · [Method and data](METHOD.md) · [Reproduction guide](REPRODUCE.md) · [Citation](CITATION.cff)
+[Worked example](#when-more-overlap-catches-fewer-failures) · [Method and data](METHOD.md) · [Reproduction guide](REPRODUCE.md) · [Citation](CITATION.cff)
 
-You can retest a new detector on just **10 of 50 driving scenes**. You already know which scenes were hardest for the previous model. How many of the new model’s failures would you catch by replaying those ten?
+You can retest a new detector on ten driving scenes. Two older detectors each offer a list of ten. Which list should you use?
 
-On nuScenes, the reused scenes captured **42.2% of all detections the new model lost under calibration errors**. That was **86.0% of what the best ten scenes for the new model could capture**. Both figures are medians across 72 comparisons in the development split.
+## When more overlap catches fewer failures
 
-[Change the detector pair, calibration shift or scene budget](https://jasongao1010.github.io/transfer/) to explore all 216 comparisons for lost detection counts.
+Take **SparseFusion** under a **+1° yaw error** on the nuScenes development split. A lost detection is an object it matched under clean calibration and missed after the shift.
+
+**DeepInteraction** selected eight of SparseFusion’s ten hardest scenes. **BEVFusion** selected seven. Yet BEVFusion’s scenes caught **462** lost detections, eight more than the **454** caught by DeepInteraction’s scenes.
+
+Both lists share seven scenes, accounting for 392 losses. The other three choices explain the reversal.
+
+- DeepInteraction included one more top-ten scene, `0036` (39 losses). Its other choices, `0520` and `0553`, caught 18 and 5. Together they added **62**.
+- BEVFusion’s three other scenes, `0904`, `0794` and `0909`, all fell outside the target’s top ten. Together they added **25 + 24 + 21 = 70**.
+
+A top-ten overlap score gives every scene below the cutoff the same weight of zero. A test engineer still benefits from finding the 25 missed detections in scene 0904. This example illustrates the distinction between **which scenes recur**, **how much loss they capture** and **how close that comes to the best selection at the same budget**.
+
+<details>
+<summary><strong>Reproduce this example with the Python standard library</strong></summary>
+
+Run from the repository root. The source and target rankings have no ties at the cutoff in this example.
+
+```python
+import json
+from pathlib import Path
+
+study = json.loads(Path("results/development.json").read_text())
+cells = study["outcomes"]["lost_clean_tp_count"]["fractions"]["0.20"]["cells"]
+target, shift = "sparsefusion_r50", "D_RZ_POSITIVE_LOW"
+pair = [c for c in cells if c["target"] == target and c["condition"] == shift]
+assert len(pair) == 2
+shared = set.intersection(*(set(c["source_top_scenes"]) for c in pair))
+rows = json.loads(Path("data/mechanism.json").read_text())
+loss = {r["scene"]: r["lost_clean_tp_count"]
+        for r in rows["deep_mechanism"]["tail_concentration"]
+        if r["model"] == target and r["condition"] == shift}
+
+print("Shared:", len(shared), sum(loss[s] for s in shared))
+for c in pair:
+    assert c["source_boundary_tie_size"] == c["target_boundary_tie_size"] == 1
+    chosen = set(c["source_top_scenes"])
+    hits = len(chosen.intersection(c["target_top_scenes"]))
+    total = sum(loss[s] for s in chosen)
+    assert total == c["observed_target_risk_mass"]
+    print(c["source"], hits, total, sorted((s, loss[s]) for s in chosen - shared))
+```
+
+Inputs: [selected scenes](results/development.json) and [scene-level counts](data/mechanism.json). Scene identifiers in the text omit the `scene-` prefix.
+
+</details>
 
 [![Three camera–LiDAR detectors evaluate the same scenes. The source detector selects the hardest scenes, and the target detector measures overlap, coverage and efficiency.](assets/method.png)](assets/method.svg)
 
@@ -32,9 +75,7 @@ For each target, the other two detectors produce two candidate sets. We retrospe
 
 **Even the better of the two sets left 87.6–96.3% of the mean efficiency gap to the target’s own selection.** The range spans three loss measures across two partitions at a 20% scene budget. For lost detection counts in development, the mean gap was 0.1165. The available sets accounted for 0.1109 and the choice between them for 0.0056. Expanding the pool of candidate scenes is a promising next experiment.
 
-[![Development transfer metrics for all 72 comparisons and the contribution of candidate availability and source choice to the average efficiency gap.](assets/transfer.png)](assets/transfer.svg)
-
-[Exact values for the gap breakdown](assets/regret.csv) · [Development results](results/development.json) · [Rotation follow-up](results/followup.json)
+[Supplementary explorer](https://jasongao1010.github.io/transfer/) · [Quantitative figure](assets/transfer.svg) · [Exact values for the gap breakdown](assets/regret.csv) · [Development results](results/development.json) · [Rotation follow-up](results/followup.json)
 
 ## Study design
 
