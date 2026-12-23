@@ -1,49 +1,68 @@
-# Stress-set transfer in 3D detection
+# Do hard driving scenes transfer across 3D detectors?
 
-**When Does a Model-Mined Stress Set Transfer? A Utility- and Reference-Aware Audit in 3D Detection**  
-Jinze Gao · Jie Ma
+**[Jinze Gao](https://github.com/JasonGao1010) · Jie Ma** · Submitted to AAAI 2027
 
-Hard scenes selected by one perception model are often reused to evaluate another. This project studies what that reuse preserves: the identity of difficult scenes, the amount of target loss captured, and efficiency relative to a target-specific selection at the same budget.
+*When Does a Model-Mined Stress Set Transfer? A Utility- and Reference-Aware Audit in 3D Detection*
 
-The analysis combines exact treatment of selection ties, references conditioned on acquisition logs and clean-detection opportunity, and a decomposition of reuse regret into candidate-set availability and source-choice error.
+[**Try the interactive study →**](https://jasongao1010.github.io/transfer/) · [Scene examples](assets/qualitative.pdf) · [Results](#what-transfers) · [Method and data](METHOD.md) · [Reproduction guide](REPRODUCE.md) · [Citation](CITATION.cff)
 
-[Reproduce the analysis](REPRODUCE.md) · [Method and data](METHOD.md) · [Citation](CITATION.cff)
+You can retest a new detector on just **10 of 50 driving scenes**. You already know which scenes were hardest for the previous model. How many of the new model’s failures would you catch by replaying those ten?
 
-![Method overview: matched source and target evaluation, source-selected hard scenes, and three distinct measures of transfer.](assets/method.png)
+On nuScenes, the reused scenes captured **42.2% of all detections the new model lost under calibration errors**. That was **86.0% of what the best ten scenes for the new model could capture**. Both figures are medians across 72 comparisons in the development split.
 
-*Source and target detectors see the same scenes under matched sensor conditions. Source-selected scene identities are then evaluated against the target's losses and its own same-budget selection. [Vector diagram](assets/method.svg).*
+[Change the detector pair, calibration shift or scene budget](https://jasongao1010.github.io/transfer/) to explore all 216 comparisons for lost detection counts.
 
-## Study
+[![Three camera–LiDAR detectors evaluate the same scenes. The source detector selects the hardest scenes, and the target detector measures overlap, coverage and efficiency.](assets/method.png)](assets/method.svg)
 
-Three camera–LiDAR detectors—**BEVFusion, SparseFusion, and DeepInteraction**—are evaluated on selected nuScenes validation scenes. Each perturbation is applied to the same ordered frames across detectors.
+## What transfers?
 
-| Partition | Scenes | Keyframes | Acquisition logs | Calibration conditions |
-|---|---:|---:|---:|---|
-| Development | 50 | 2,007 | 9 | Clean + 12 signed perturbations |
-| Rotation follow-up | 18 | 725 | 9 separate logs | Clean + 6 signed rotations |
+We tested **BEVFusion, SparseFusion and DeepInteraction** on identical frames. A lost detection is an object the detector matched under clean calibration and missed after a camera–LiDAR calibration shift.
 
-Perturbations comprise ±1° roll, pitch, and yaw, and ±0.10 m translation along each axis. The follow-up examines rotations, the family with stronger effects in development. Scene selection uses metadata and ground truth; the two partitions have disjoint acquisition logs.
+| Question | Measure | Median |
+| --- | --- | ---: |
+| How many of the target’s hardest scenes did the source also select? | Scene overlap | 65.8% |
+| How many of the target’s lost detections fell in the reused scenes? | Loss coverage | 42.2% |
+| How much did they capture relative to the target’s best ten scenes? | Efficiency | 86.0% |
 
-## Results
+These [development results](results/development.json) cover six ordered detector pairs and 12 calibration shifts. We average over ties at the selection boundary. After adjusting for which driving logs the scenes came from and how many objects the target detected under clean calibration, median efficiency on the reference-adjusted scale was **0.326**. The [method notes](METHOD.md) describe the reference distributions.
 
-At the **20% scene budget**, the same source-selected sets yield different answers depending on the quantity measured. For lost-clean-true-positive counts, development medians across 72 directed detector-pair/perturbation cells are:
+### Where does reuse fall short?
 
-| Quantity | Median |
-|---|---:|
-| Scene identity agreement | 0.658 |
-| Fraction of all target loss captured | 0.422 |
-| Efficiency relative to the target's same-budget selection | 0.860 |
-| Efficiency adjusted for clean-detection opportunity within logs | 0.326 |
+For each target, the other two detectors produce two candidate sets. We retrospectively selected the set with greater overlap with the target’s hardest scenes. Then we asked how much the choice could improve if we always picked the set that captured more target loss.
 
-When raw scene overlap chooses between the two available source sets, **87.6–96.3% of mean target-oracle reuse regret comes from candidate-set availability** across the three loss definitions and both partitions. For the development lost-count outcome, total regret is **0.1165 = 0.1109 availability + 0.0056 selection**. The decomposition identifies where better candidate scenes could improve reuse.
+**Even the better of the two sets left 87.6–96.3% of the mean efficiency gap to the target’s own selection.** The range spans three loss measures across two partitions at a 20% scene budget. For lost detection counts in development, the mean gap was 0.1165. The available sets accounted for 0.1109 and the choice between them for 0.0056. Expanding the pool of candidate scenes is a promising next experiment.
 
-The released [development](results/development.json) and [follow-up](results/followup.json) results include every cell, the 10%/20%/30% budget analyses, conditional randomization, and leave-one-log-out sensitivity. The [quantitative results figure](assets/transfer.png) can be regenerated from these files with [analysis/figures.py](analysis/figures.py).
+[![Development transfer metrics for all 72 comparisons and the contribution of candidate availability and source choice to the average efficiency gap.](assets/transfer.png)](assets/transfer.svg)
 
-## Run
+[Exact values for the gap breakdown](assets/regret.csv) · [Development results](results/development.json) · [Rotation follow-up](results/followup.json)
 
-Use Python 3.13 and install the analysis dependencies:
+## Study design
+
+| nuScenes validation split | Scenes | Keyframes | Driving logs | Calibration |
+| --- | ---: | ---: | ---: | --- |
+| Development | 50 | 2,007 | 9 | Clean + 12 shifts |
+| Rotation follow-up | 18 | 725 | 9 | Clean + 6 rotations |
+
+We selected scenes using metadata and ground truth, with separate driving logs for each split. The development study varied roll, pitch and yaw by ±1° and translation along each axis by ±0.10 m. Rotations had stronger effects, so we studied them further on the second split.
+
+The analysis covers 10%, 20% and 30% scene budgets, with three measures of loss — the count and fraction of clean detections lost, and an NDS-like score drop. It includes conditional randomization and a sensitivity check that omits one driving log at a time.
+
+<details>
+<summary><strong>Compare clean and perturbed predictions on nuScenes</strong></summary>
+
+[![Camera views comparing detections before and after calibration shifts.](assets/qualitative.png)](assets/qualitative.pdf)
+
+[View full-resolution PDF](assets/qualitative.pdf) · Images from nuScenes, Caesar et al., CVPR 2020.
+
+</details>
+
+## Reproduce the results
+
+The analysis runs on a CPU using the [detector outputs included here](data/). Use Python 3.13. The plotting step requires Times New Roman in regular and bold.
 
 ```bash
+git clone https://github.com/JasonGao1010/stress-set-transfer.git
+cd stress-set-transfer
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -51,27 +70,23 @@ python reproduce.py
 python -m pytest -q
 ```
 
-The reproduction command recomputes both partitions from the included derived data, validates 324 primary transfer cells and 324 source-choice checks, compares 1,022 reported numerical results, and redraws the quantitative results figure. It runs on a CPU. The test suite contains 52 tests covering tie handling, reference construction, regret decomposition, matching metadata, and cross-fitted risk analysis.
+The runner reconstructs **324 transfer comparisons** and **324 source-choice checks**, compares **1,022 numerical results** with the released summaries and writes reports and figures to `artifacts/`. The suite includes 52 tests.
 
-For item-level failure-sharing references and held-log target-risk ranking, run `python reproduce.py --references`. [REPRODUCE.md](REPRODUCE.md) describes the inputs and outputs of each analysis.
+Run `python reproduce.py --references` for object-level failure sharing and risk ranking on held-out driving logs. The [reproduction guide](REPRODUCE.md) also explains how to regenerate each figure.
 
-## Scene examples
+<details>
+<summary><strong>Explore the implementation</strong></summary>
 
-[Camera-view examples](assets/qualitative.pdf) compare clean and perturbed detector outputs on nuScenes. Images: nuScenes, Caesar et al., CVPR 2020. Numerical results are computed over the partitions listed above.
+| File | What to look for |
+| --- | --- |
+| [transfer.py](analysis/transfer.py) | Top-k selection, transfer metrics, conditional references and regret decomposition |
+| [reference_models.py](analysis/reference_models.py) | Failure sharing, matching sensitivity and cross-fitted risk ranking |
+| [validate.py](analysis/validate.py) | Independent reconstruction of the arithmetic for each comparison |
+| [figures.py](analysis/figures.py) · [method_figure.py](analysis/method_figure.py) | Results plot and study diagram |
+| [data](data/) · [results](results/) · [tests](tests/) | Scene partitions, detector-derived records, results and tests |
 
-## Contents
-
-| Location | Purpose |
-|---|---|
-| `analysis/transfer.py` | Scene selection, transfer metrics, conditional references, and regret decomposition |
-| `analysis/reference_models.py` | Failure-sharing references, matching sensitivity, and held-log risk ranking |
-| `analysis/validate.py` | Independent reconstruction of cell-level arithmetic |
-| `analysis/figures.py` | Quantitative results in PNG and vector SVG formats |
-| `analysis/method_figure.py` | Method diagram in PNG, SVG, and PDF formats |
-| `data/` | Scene partitions, detector-derived summaries, and target-level Parquet tables |
-| `results/` | Cell-level development and follow-up results |
-| `tests/` | Portable tests of the analysis methods |
+</details>
 
 ## Citation and data
 
-Citation metadata is in [CITATION.cff](CITATION.cff). The analysis code is distributed under the [MIT License](LICENSE). nuScenes-derived records and imagery retain the [dataset's terms](https://www.nuscenes.org/terms-of-use); [METHOD.md](METHOD.md) records their provenance and field definitions.
+Use [CITATION.cff](CITATION.cff) to cite the analysis. The [MIT License](LICENSE) covers the code. nuScenes-derived records and imagery retain the [dataset’s terms](https://www.nuscenes.org/terms-of-use). See [METHOD.md](METHOD.md) for data provenance, detector implementations and field definitions.
