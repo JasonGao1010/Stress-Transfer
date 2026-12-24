@@ -18,6 +18,8 @@ python -m pip install -r requirements.txt
 python reproduce.py
 ```
 
+The runner creates `artifacts/` and refuses to overwrite an existing run. Pass `--output artifacts/second` to repeat the analysis in a new directory.
+
 For each partition, this command computes:
 
 1. Top-10%, top-20%, and top-30% source scene sets with exact averaging over boundary ties.
@@ -33,12 +35,12 @@ The independent validator reconstructs **216 development cells and 108 follow-up
 ## Failure-sharing references and target-risk ranking
 
 ```bash
-python reproduce.py --references
+python reproduce.py --references --output artifacts/extended
 ```
 
 This adds analyses of the target-level Parquet tables: common clean-detection eligibility; fixed detector/condition/log failure margins; target-, family-, signed-axis-, and context-conditioned references; and cross-fitted source-to-target failure ranking. Reference-chain outputs contain convergence and mixing statistics. The held-log models fit all score transformations and learned parameters inside their training folds.
 
-The additional outputs are `artifacts/development-references.json` and `artifacts/followup-references.json`, with corresponding Markdown summaries. This option has a longer runtime than scene-level analysis because it reconstructs item-level references and cross-fitted models.
+The additional outputs are `artifacts/extended/development-references.json` and `artifacts/extended/followup-references.json`, with corresponding Markdown summaries. This option has a longer runtime than scene-level analysis because it reconstructs item-level references and cross-fitted models.
 
 ## Figures
 

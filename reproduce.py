@@ -46,29 +46,37 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--references", action="store_true",
                         help="Also recompute item-level failure references and risk ranking")
+    parser.add_argument("--output", type=Path, default=ROOT / "artifacts",
+                        help="New directory for reports, validation records and figures")
     args = parser.parse_args()
-    (ROOT / "artifacts").mkdir(exist_ok=True)
+    destination = args.output.resolve()
+    if destination.exists():
+        parser.error(f"{destination} already exists. Pass --output with a new directory.")
+    destination.mkdir(parents=True)
+    cells = {}
     total = 0
     for name, data in (("development", "data"), ("followup", "data/confirmation")):
-        output = f"artifacts/{name}.json"
+        output = str(destination / f"{name}.json")
         run("analysis/transfer.py", "--primary", f"{data}/primary_checkpoint.json",
             "--mechanism", f"{data}/mechanism.json", "--output", output,
-            "--report", f"artifacts/{name}.md")
+            "--report", f"{destination}/{name}.md")
         run("analysis/validate.py", "--primary", f"{data}/primary_checkpoint.json",
             "--mechanism", f"{data}/mechanism.json", "--corrected", output,
-            "--output", f"artifacts/{name}-validation.json")
-        total += compare(json.loads((ROOT / output).read_text()),
+            "--output", f"{destination}/{name}-validation.json")
+        audit = json.loads((destination / f"{name}-validation.json").read_text())
+        cells[name] = audit["checked_primary_cells"]
+        total += compare(json.loads(Path(output).read_text()),
                          json.loads((ROOT / f"results/{name}.json").read_text()))
         if args.references:
             run("analysis/reference_models.py", "--mechanism", f"{data}/mechanism.json",
                 "--target-table", f"{data}/target_table.parquet",
                 "--target-sensitivity-table", f"{data}/target_sensitivity.parquet",
-                "--corrected", output, "--output", f"artifacts/{name}-references.json",
-                "--summary", f"artifacts/{name}-references.md")
-    run("analysis/figures.py", "--results", "artifacts", "--output", "artifacts/figures")
+                "--corrected", output, "--output", f"{destination}/{name}-references.json",
+                "--summary", f"{destination}/{name}-references.md")
+    run("analysis/figures.py", "--results", str(destination), "--output", str(destination / "figures"))
     print(json.dumps({"numeric_results_reproduced": total,
-                      "development_cells": 216, "followup_cells": 108,
-                      "figures": "artifacts/figures"}, indent=2))
+                      "development_cells": cells["development"], "followup_cells": cells["followup"],
+                      "figures": str(destination / "figures")}, indent=2))
 
 
 if __name__ == "__main__":
