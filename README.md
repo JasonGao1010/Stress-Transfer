@@ -1,20 +1,18 @@
 # Stress-Transfer
 
-**Can one 3D detector’s hardest scenes test another?**
+Which driving scenes should you replay after a detector update? This study tests how well difficult scenes selected by one 3D detector reveal failures in another. It compares BEVFusion, SparseFusion and DeepInteraction under camera–LiDAR calibration shifts on nuScenes.
 
-Suppose you can replay only ten scenes after a detector update. Two older detectors each offer a list of ten. Which list will expose more of the new detector’s failures?
+[Try the interactive example](https://jasongao1010.github.io/transfer/) · [Method](theory.md) · [Results](results.md) · [Reproduction](REPRODUCE.md) · [Citation](CITATION.cff)
 
-[Worked example](results.md#when-more-overlap-catches-fewer-failures) · [Theory](theory.md) · [Results](results.md) · [Data contract](METHOD.md#released-inputs) · [Citation](CITATION.cff)
+[![The same BEVFusion camera frame, first with the original calibration and then with a positive one-degree yaw shift.](assets/scene.png)](assets/qualitative.pdf)
 
-This repository compares **BEVFusion, SparseFusion and DeepInteraction** under camera–LiDAR calibration shifts on nuScenes. The source detector selects difficult scenes. The target detector measures how much damage those scenes reveal, keeping the test budget fixed.
-
-[![Three camera–LiDAR detectors evaluate the same scenes. The source detector selects the hardest scenes, and the target detector measures overlap, coverage and efficiency.](assets/method.png)](assets/method.svg)
+*Scene 0332. Watch the box around the pedestrian on the right. The camera frame stays fixed while a +1° yaw error changes the projected detection. [All three detectors](assets/qualitative.pdf)*
 
 ## When more overlap catches fewer failures
 
-Under a positive yaw shift, one source picked more of SparseFusion’s hardest scenes. The other exposed more lost detections. The difference comes down to which scenes fell just outside the target’s cutoff.
+With a +1° yaw error on the development split, DeepInteraction found **eight** of SparseFusion’s ten hardest scenes. BEVFusion found **seven**. Yet BEVFusion’s list exposed 462 lost detections, compared with 454 for DeepInteraction. The difference comes from three scenes on each list.
 
-[Reproduce the ranking reversal](results.md#when-more-overlap-catches-fewer-failures) with the Python standard library. The example reads the released scene records directly. [Compare the camera views](assets/qualitative.pdf) to see how calibration changes the projected detections.
+[Reproduce the ranking reversal](results.md#when-more-overlap-catches-fewer-failures) with the Python standard library. The [method diagram](assets/method.svg) shows how the same selection is scored for scene overlap, loss coverage and testing efficiency.
 
 ## Reproduce the analysis
 
