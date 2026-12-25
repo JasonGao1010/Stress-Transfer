@@ -4,9 +4,9 @@ Which driving scenes should you replay after a detector update? This study tests
 
 [Try the interactive example](https://jasongao1010.github.io/transfer/) · [Method](theory.md) · [Results](results.md) · [Reproduction](REPRODUCE.md) · [Citation](CITATION.cff)
 
-[![The same BEVFusion camera frame, first with the original calibration and then with a positive one-degree yaw shift.](assets/scene.png)](assets/qualitative.pdf)
+[![The same BEVFusion camera frame, first with the original calibration and then with a positive one-degree yaw shift.](assets/scene.png)](https://jasongao1010.github.io/transfer/)
 
-*Scene 0332. Watch the box around the pedestrian on the right. The camera frame stays fixed while a +1° yaw error changes the projected detection. [All three detectors](assets/qualitative.pdf)*
+*Scene 0332, BEVFusion. A +1° yaw error moves the box around the pedestrian on the right. [Drag to compare](https://jasongao1010.github.io/transfer/) · [Original annotated frames](assets/qualitative.pdf)*
 
 ## When more overlap catches fewer failures
 

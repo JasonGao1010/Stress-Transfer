@@ -62,11 +62,16 @@ python analysis/figures.py --results results --output assets
 
 Panel A shows all 72 development detector-pair/perturbation cells for lost-clean-TP counts at a 20% scene budget; the diamonds mark medians. Panel B divides mean reuse regret into availability and selection components for each partition and loss definition. The CSV contains the exact values plotted in Panel B.
 
-The [qualitative figure](assets/qualitative.pdf) retains vector detection boxes and embedded Times New Roman labels. To export a 400-dpi PNG with Poppler:
+### Camera views
+
+The [source figure](assets/qualitative.pdf) contains the ground truth, original detections and shifted detections for three keyframes. Use Poppler to render the full figure and the [paired view](assets/scene.png) of scene 0332 at 400 dpi.
 
 ```bash
 pdftoppm -png -singlefile -r 400 assets/qualitative.pdf assets/qualitative
+pdftoppm -png -singlefile -r 400 -x 1230 -y 136 -W 1644 -H 460 assets/qualitative.pdf assets/scene
 ```
+
+The [interactive comparison](https://jasongao1010.github.io/transfer/) uses the same two columns for scenes 0332, 0915 and 0039. Its [extractor](https://github.com/JasonGao1010/JasonGao1010.github.io/blob/main/transfer/extract.py) joins the scene and perturbation to the three detectors’ full-scene records in `data/mechanism.json`. The 50-scene replay uses the 216 ordered comparisons in `results/development.json`.
 
 ## Tests
 
